@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Catalog Service</title>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 1200px; margin: 40px auto; padding: 0 20px; }
+    h1 { color: #1F4E79; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th { background: #2E75B6; color: #fff; padding: 8px 12px; text-align: left; }
+    td { border: 1px solid #ccc; padding: 8px 12px; }
+    tr:nth-child(even) { background: #f5f5f5; }
+    input { padding: 6px; margin: 4px; border: 1px solid #ccc; border-radius: 4px; width: 180px; }
+    button { padding: 7px 16px; background: #2E75B6; color: #fff; border: none; border-radius: 4px; cursor: pointer; margin: 4px; }
+    button.del { background: #c0392b; }
+    button.save { background: #27ae60; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <h1>📚 Catalog Service — Книги</h1>
+
+  <h3>➕ Добавить книгу</h3>
+  <div class="form-row">
+    <input v-model="form.name" placeholder="Название">
+    <input v-model.number="form.price" placeholder="Цена" type="number">
+    <input v-model="form.category" placeholder="Категория">
+    <input v-model="form.description" placeholder="Описание">
+    <input v-model="form.author" placeholder="Автор">
+    <input v-model.number="form.pages" placeholder="Страниц" type="number">
+    <button @click="addProduct">Добавить</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>Название</th><th>Цена</th>
+        <th>Категория</th><th>Описание</th>
+        <th>Автор</th><th>Страниц</th>
+        <th>Действия</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr v-for="p in products" :key="p.id">
+        <td>{{ p.id }}</td>
+        <td>
+          <span v-if="editId !== p.id">{{ p.name }}</span>
+          <input v-else v-model="editForm.name">
+        </td>
+        <td>
+          <span v-if="editId !== p.id">{{ p.price }}</span>
+          <input v-else v-model.number="editForm.price" type="number">
+        </td>
+        <td>{{ p.category }}</td>
+        <td>{{ p.description }}</td>
+        <td>
+          <span v-if="editId !== p.id">{{ p.author }}</span>
+          <input v-else v-model="editForm.author">
+        </td>
+        <td>
+          <span v-if="editId !== p.id">{{ p.pages }}</span>
+          <input v-else v-model.number="editForm.pages" type="number">
+        </td>
+        <td>
+          <button v-if="editId !== p.id" @click="startEdit(p)">✏️</button>
+          <button v-else class="save" @click="saveEdit(p.id)">💾</button>
+          <button class="del" @click="deleteProduct(p.id)">🗑️</button>
+        </td>
+      </table>
+    </tbody>
+  </table>
+</div>
+
+<script>
+const { createApp, ref, onMounted } = Vue;
+createApp({
+  setup() {
+    const products = ref([]);
+    const editId = ref(null);
+    const form = ref({ name: '', price: 0, category: '', description: '', author: '', pages: 0 });
+    const editForm = ref({ name: '', price: 0, author: '', pages: 0 });
+    const BASE = '/catalog';
+
+    async function fetchProducts() {
+      const r = await fetch(`${BASE}/products/`);
+      products.value = await r.json();
+    }
+
+    async function addProduct() {
+      await fetch(`${BASE}/products/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form.value)
+      });
+      form.value = { name: '', price: 0, category: '', description: '', author: '', pages: 0 };
+      await fetchProducts();
+    }
+
+    function startEdit(p) {
+      editId.value = p.id;
+      editForm.value = { name: p.name, price: p.price, author: p.author, pages: p.pages };
+    }
+
+    async function saveEdit(id) {
+      await fetch(`${BASE}/products/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: editForm.value.name,
+          price: editForm.value.price,
+          category: 'books',
+          description: '',
+          author: editForm.value.author,
+          pages: editForm.value.pages
+        })
+      });
+      editId.value = null;
+      await fetchProducts();
+    }
+
+    async function deleteProduct(id) {
+      await fetch(`${BASE}/products/${id}`, { method: 'DELETE' });
+      await fetchProducts();
+    }
+
+    onMounted(fetchProducts);
+    return { products, form, editId, editForm, addProduct, startEdit, saveEdit, deleteProduct };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>

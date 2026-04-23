@@ -1,0 +1,60 @@
+services:
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "8000:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - catalog
+      - orders
+      - stock
+    networks:
+      - app-net
+
+  catalog:
+    build: ./catalog
+    ports:
+      - "8001:8000"
+    volumes:
+      - catalog-db:/app/data
+    environment:
+      - DATABASE_URL=sqlite:////app/data/catalog.db
+    networks:
+      - app-net
+
+  orders:
+    build: ./orders
+    ports:
+      - "8002:8000"
+    volumes:
+      - orders-db:/app/data
+    environment:
+      - DATABASE_URL=sqlite:////app/data/orders.db
+      - CATALOG_URL=http://catalog:8001
+      - STOCK_URL=http://stock:8003
+    depends_on:
+      - catalog
+      - stock
+    networks:
+      - app-net
+
+  stock:
+    build: ./stock
+    ports:
+      - "8003:8000"
+    volumes:
+      - stock-db:/app/data
+    environment:
+      - DATABASE_URL=sqlite:////app/data/stock.db
+    networks:
+      - app-net
+
+networks:
+  app-net:
+    driver: bridge
+
+volumes:
+  catalog-db:
+  orders-db:
+  stock-db:
